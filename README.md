@@ -4,7 +4,11 @@
 
 **每天读 5 条技术动态，看项目演示，选一个小实验。**
 
-[English](README.en.md) · [快速开始](#快速开始) · [筛选规则](#这五条是怎么选的) · [使用指南](docs/guide.md) · [MIT](LICENSE)
+[English](README.en.md) · [快速开始](#快速开始) · [筛选规则](#这五条是怎么选的) · [处理流程](docs/guide.md#处理流程) · [逻辑 ER 图](#逻辑-er-图) · [MIT](LICENSE)
+
+**使用指南 · Guides**
+
+[简体中文](docs/guide.md) · [English](docs/guide.en.md) · [日本語](docs/guide.ja.md) · [한국어](docs/guide.ko.md) · [Español](docs/guide.es.md) · [Français](docs/guide.fr.md)
 
 </div>
 
@@ -63,6 +67,60 @@ python radar.py --render-only
 - [本地概述与主题配置](docs/guide.md#自定义) · 可选 Ollama。日常刷新不会自动发起深度分析。
 - [按需讲解](docs/guide.md#进一步分析) · 讲解语言跟随浏览器，可手动选择。本机 Codex 完成后自动打开对话，相同条目和语言复用已有分析。
 - [归档与定时运行](docs/guide.md#数据保存与定时运行) · Windows 可设置上午刷新。也可通过 GitHub Actions 手动生成日报。
+
+## 逻辑 ER 图
+
+用原文网址把不同日期的条目、浏览器收藏和本机分析关联起来。一个网址可以有多种语言的讲解，每种语言复用一个已完成的对话。图中的实体对应 JSON 文件和浏览器存储，无需数据库。
+
+```mermaid
+erDiagram
+    EDITION["日报"] {
+        date day
+        string time
+    }
+    ENTRY["当期条目"] {
+        string url FK
+        string source
+        string title
+    }
+    RESOURCE["资源"] {
+        string url PK
+    }
+    MEDIA["演示素材"] {
+        string kind
+        string url
+        boolean inline
+    }
+    READING["阅读状态"] {
+        string url PK, FK
+        object saved
+        boolean read
+    }
+    LOCAL_KEY["本机编号"] {
+        string key PK
+        string url FK
+    }
+    CHAT["讲解会话"] {
+        string key PK, FK
+        string language PK
+        string id
+    }
+    STATUS["最新状态"] {
+        string key PK, FK
+        string phase
+        string language
+        array ready
+    }
+    EDITION ||--|{ ENTRY : "包含"
+    RESOURCE ||--o{ ENTRY : "出现为"
+    ENTRY ||--o{ MEDIA : "附带"
+    RESOURCE ||--o| READING : "可记录"
+    RESOURCE ||--o| LOCAL_KEY : "可分配"
+    LOCAL_KEY ||--o{ CHAT : "按语言关联"
+    LOCAL_KEY ||--o| STATUS : "记录"
+```
+
+[查看采集与筛选流程](docs/guide.md#处理流程) · [查看字段与文件的对应关系](docs/guide.md#逻辑-er-图)
 
 ## 贡献
 

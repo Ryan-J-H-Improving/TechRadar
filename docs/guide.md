@@ -1,6 +1,8 @@
 # TechRadar 使用指南
 
-[返回首页](../README.md) · [English](../README.en.md)
+[TechRadar](../README.md) / **简体中文** · [English](guide.en.md) · [日本語](guide.ja.md) · [한국어](guide.ko.md) · [Español](guide.es.md) · [Français](guide.fr.md)
+
+[处理流程](#处理流程) · [逻辑 ER 图](#逻辑-er-图)
 
 所有命令均在仓库根目录执行。
 
@@ -50,6 +52,92 @@ Windows 用户要使用自动讲解，请确保已安装并登录 Codex 桌面�
 
     python radar.py --demos-only
 
+## 处理流程
+
+绿色分支产出今日精选，蓝色分支从同一批 GitHub 候选中筛选独立项目。只有点击「进一步分析」才会把所选条目交给讲解助手。默认模式只复制提问。
+
+```mermaid
+flowchart TD
+    A["7 个来源并行采集"] --> B["按主题和时效评分、去重"]
+    B -->|"无可用精选"| C["保留上期日报"]
+    B --> D["最多 5 条精选"]
+    A -->|"GitHub 候选"| E["排除精选，每位作者最多一个"]
+    D --> E
+    E --> F["扫描最多 16 份 README"]
+    F --> G["最多 6 个有演示的项目"]
+    D --> H["补充演示与可选中文概述"]
+    H --> I["生成本地日报"]
+    G --> I
+    I -.->|"仅在点击后"| J["按需分析"]
+    classDef picks fill:#def7f0,stroke:#0d8469,color:#093c34
+    classDef shelf fill:#e2eeff,stroke:#527fbb,color:#153c6c
+    classDef output fill:#103448,stroke:#103448,color:#ffffff
+    class D,H picks
+    class E,F,G shelf
+    class I output
+```
+
+## 逻辑 ER 图
+
+图中以一个浏览器和一套本机安装为范围。`PK` 标注逻辑标识，`FK` 标注关联字段。双竖线表示恰好一个，圆圈表示可选，分叉表示多个。条目和素材直接嵌入 JSON 数组，运行时无需数据库。
+
+```mermaid
+erDiagram
+    EDITION["日报"] {
+        date day
+        string time
+    }
+    ENTRY["当期条目"] {
+        string url FK
+        string source
+        string title
+    }
+    RESOURCE["资源"] {
+        string url PK
+    }
+    MEDIA["演示素材"] {
+        string kind
+        string url
+        boolean inline
+    }
+    READING["阅读状态"] {
+        string url PK, FK
+        object saved
+        boolean read
+    }
+    LOCAL_KEY["本机编号"] {
+        string key PK
+        string url FK
+    }
+    CHAT["讲解会话"] {
+        string key PK, FK
+        string language PK
+        string id
+    }
+    STATUS["最新状态"] {
+        string key PK, FK
+        string phase
+        string language
+        array ready
+    }
+    EDITION ||--|{ ENTRY : "包含"
+    RESOURCE ||--o{ ENTRY : "出现为"
+    ENTRY ||--o{ MEDIA : "附带"
+    RESOURCE ||--o| READING : "可记录"
+    RESOURCE ||--o| LOCAL_KEY : "可分配"
+    LOCAL_KEY ||--o{ CHAT : "按语言关联"
+    LOCAL_KEY ||--o| STATUS : "记录"
+```
+
+| 存储位置 | 内容与关联 |
+| --- | --- |
+| `daily/latest.json` | 每期的 `rows` 有 1–5 条精选，`projects` 有 0–6 个项目。每个条目的 `demos` 最多 5 项。`url` 对应原文，`demos[].url` 对应演示素材。 |
+| `localStorage` · `techradar.v1` | `saved[url]` 保存收藏时的条目快照，`read[url]` 保存已读标记。两个状态互相独立，旧收藏可以跨期保留。 |
+| `.interest/items.json` | 启用本机助手后，`key` 是随机编号，指向标题和原文网址。来自同一网址的条目复用该编号。 |
+| `.interest/<key>.json` · `<key>.status.js` | `sessions[语言代码]` 的值是已完成的对话 ID。状态文件只记录阶段、当前语言、时间和已完成的语言列表。它不包含对话 ID 或正文。 |
+
+例如，同一个项目昨天在画廊，今天入选日报。两期的条目可以不同，网址相同就能沿用收藏。已经完成的日语讲解可以重开，首次请求法语讲解则会新建对话。
+
 ## 维护
 
 radar.py 负责采集、排序、概述调度和发布。demos.py 独立解析项目资料，local_ai.py 负责可选的本地中文概述，interest.py 负责按需讲解，旧版 evidence.py 不参与日常刷新。部署时一并携带上述模块和 page.html。执行 python -m unittest -v 运行离线回归测试。
@@ -60,7 +148,7 @@ radar.py 负责采集、排序、概述调度和发布。demos.py 独立解析�
 
 可选主题为智能体、数据工程、模型评测、部署推理、多模态。默认前三项。要永久修改双击启动时的关注方向，编辑 radar.py 的 DEFAULT。日期按 UTC 计算。
 
-默认使用中文规则提示和源摘要，不调用云端模型。需要自动中文翻译和解读时，先在本地运行 Ollama 并准备支持中文的模型，将下方 MODEL_NAME 改为已安装的模型名。
+如果存在 `local.json`，会优先使用其中配置的本地模型。未配置模型时，页面显示中文规则提示和来源摘要。需要自动中文翻译和解读时，先在本地运行 Ollama 并准备支持中文的模型，将下方 MODEL_NAME 改为已安装的模型名。
 
     python radar.py --model MODEL_NAME
 
@@ -70,7 +158,7 @@ Windows 启动脚本也能读取 TECHRADAR_MODEL 环境变量。缓存上一期�
 
 - 官方资讯来自 OpenAI、Google AI、Hugging Face Blog 和 GitHub Changelog。论文来自 arXiv cs.AI 的 RSS，预印本未经本工具核实。
 - GitHub 搜索 ai-agent 主题且超过 50 星、按更新排序的 30 个仓库。不是全站趋势榜，也不保证每个仓库有开源许可证。HF Models 取趋势接口前 30 个模型，日期为创建时间。
-- RSS 每源最多读 80 条。过滤超过 30 天的记录，无日期按 30 天计。基础分为 30 减去天数，每匹配一个关注主题加 10。按标题或忽略查询参数的链接去重，每源最多 4 条，精选优先覆盖五个不同来源。相关性不等于质量或事实准确度。
+- RSS 每源最多读 80 条。过滤超过 30 天的记录，无日期按 30 天计。基础分为 30 减去天数，每匹配一个关注主题加 10。按标题或忽略查询参数的链接去重，每源最多 4 条，精选优先覆盖五个不同来源。例如，两天前的条目命中两个不同的关注方向，得分为 **28 + 20 = 48 分**。同一方向只加分一次。分数衡量时效与主题匹配度。
 - 在「采集与筛选」查看每个来源的状态。有效 RSS 没有条目时显示“本期无更新”，请求或解析出错时显示“获取失败”。部分源不可用时可复用上期精选中该来源近三天的条目。若所有来源都没有可用结果，保留旧日报。若系统缺少可信证书，可尝试 python -m pip install certifi。不要关闭证书验证。
 
 ## 数据保存与定时运行

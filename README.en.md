@@ -4,7 +4,11 @@
 
 **Five tech picks a day, a gallery of GitHub demos, and one small experiment to try.**
 
-[简体中文](README.md) · [Quick start](#quick-start) · [How it works](#how-it-works) · [MIT](LICENSE)
+[简体中文](README.md) · [Quick start](#quick-start) · [Processing flow](docs/guide.en.md#processing-flow) · [ER diagram](#logical-er-diagram) · [MIT](LICENSE)
+
+**User guides**
+
+[简体中文](docs/guide.md) · [English](docs/guide.en.md) · [日本語](docs/guide.ja.md) · [한국어](docs/guide.ko.md) · [Español](docs/guide.es.md) · [Français](docs/guide.fr.md)
 
 </div>
 
@@ -59,7 +63,61 @@ python radar.py --render-only
 
 This registers the per-user `techradar-explain` protocol. Starting an analysis sends the selected title, link and instructions to Codex and uses your account quota. The page shows progress until the CLI exits and the chat opens. Repeat requests reuse completed chats by URL and language. Run `python interest.py --uninstall` before moving the installation.
 
-Keep `daily/`, `.interest/`, `local.json` and credentials private. See the [Chinese guide](docs/guide.md) for Ollama summaries, scheduling, data retention and source limits.
+Keep `daily/`, `.interest/`, `local.json` and credentials private. See the [English user guide](docs/guide.en.md) for Ollama summaries, scheduling, data retention and source limits.
+
+## Logical ER diagram
+
+The source URL connects entries across editions to browser bookmarks and local analysis. One URL can have a completed conversation in each requested language. The entities below live in JSON files and browser storage. No database is required.
+
+```mermaid
+erDiagram
+    EDITION["Edition"] {
+        date day
+        string time
+    }
+    ENTRY["Entry"] {
+        string url FK
+        string source
+        string title
+    }
+    RESOURCE["Resource"] {
+        string url PK
+    }
+    MEDIA["Media"] {
+        string kind
+        string url
+        boolean inline
+    }
+    READING["Reading state"] {
+        string url PK, FK
+        object saved
+        boolean read
+    }
+    LOCAL_KEY["Local key"] {
+        string key PK
+        string url FK
+    }
+    CHAT["Chat"] {
+        string key PK, FK
+        string language PK
+        string id
+    }
+    STATUS["Latest status"] {
+        string key PK, FK
+        string phase
+        string language
+        array ready
+    }
+    EDITION ||--|{ ENTRY : "contains"
+    RESOURCE ||--o{ ENTRY : "appears as"
+    ENTRY ||--o{ MEDIA : "has"
+    RESOURCE ||--o| READING : "tracks"
+    RESOURCE ||--o| LOCAL_KEY : "may receive"
+    LOCAL_KEY ||--o{ CHAT : "indexes by language"
+    LOCAL_KEY ||--o| STATUS : "reports"
+```
+
+[Follow the processing flow](docs/guide.en.md#processing-flow) · [Map fields to files](docs/guide.en.md#logical-er-diagram)
 
 ## License
 
