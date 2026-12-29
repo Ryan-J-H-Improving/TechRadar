@@ -1,0 +1,10 @@
+daily/
+__pycache__/
+*.pyc
+.venv/
+.env*
+.idea/
+.vscode/
+*.log
+local.json
+.interest/
